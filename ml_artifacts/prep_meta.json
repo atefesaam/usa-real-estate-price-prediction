@@ -1,0 +1,49 @@
+{
+  "house_features": [
+    "status",
+    "bed",
+    "bath",
+    "acre_lot",
+    "state",
+    "house_size",
+    "has_prev_sale",
+    "prev_sale_year",
+    "prev_sale_month",
+    "years_since_prev_sale",
+    "log_house_size",
+    "lot_sqft",
+    "log_lot_sqft",
+    "total_rooms",
+    "bed_bath_ratio",
+    "sqft_per_bed",
+    "region",
+    "zip3_te"
+  ],
+  "land_features": [
+    "status",
+    "acre_lot",
+    "state",
+    "has_prev_sale",
+    "prev_sale_year",
+    "prev_sale_month",
+    "years_since_prev_sale",
+    "lot_sqft",
+    "log_lot_sqft",
+    "region",
+    "zip3_te"
+  ],
+  "categorical": [
+    "status",
+    "state",
+    "region"
+  ],
+  "target": "log_price",
+  "house_prior": 12.831212816563113,
+  "land_prior": 11.433443997837085,
+  "rows": {
+    "house_train": 1422207,
+    "house_test": 355396,
+    "land_train": 356266,
+    "land_test": 88693
+  }
+}

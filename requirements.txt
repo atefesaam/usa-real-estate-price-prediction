@@ -1,0 +1,9 @@
+# Minimal pinned runtime dependencies for USA Real Estate Price Predictor
+# Recommended runtime: Linux, Python 3.12
+streamlit==1.68.0
+lightgbm==4.7.0
+pandas==3.0.5
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0

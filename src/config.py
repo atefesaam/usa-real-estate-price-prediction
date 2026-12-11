@@ -48,6 +48,10 @@ ML_ARTIFACTS_DIR = PROJECT_ROOT / "ml_artifacts"
 ARTIFACTS_PATH = ML_ARTIFACTS_DIR / "inference_artifacts.joblib"
 METADATA_PATH = ML_ARTIFACTS_DIR / "inference_metadata.json"
 
+# the shipped model's own record: feature names, in the order the booster was
+# trained on, plus the holdout metrics. This file is the contract for inference.
+MODEL_METADATA_PATH = MODELS_DIR / "model_metadata.json"
+
 # --- modeling constants ------------------------------------------------------
 TARGET = "log_price"  # np.log1p(price); invert predictions with np.expm1
 RANDOM_STATE = 42
@@ -70,3 +74,10 @@ MAX_VALID_PREV_SOLD_DATE = "2023-12-31"          # later prev_sold_date -> missi
 # --- target encoding ---------------------------------------------------------
 TE_SMOOTHING_M = 20       # smoothing strength for the smoothed-mean encodings
 TE_FOLDS = 5              # GroupKFold folds for out-of-fold train encodings
+
+# --- zip-level price per acre (the 40th feature) -----------------------------
+# zip_ppa_te = smoothed mean of log1p(price / acre_lot) per zip code, out-of-fold
+# on street groups exactly like the five category encodings. Keyed on zip_code,
+# the same key space zip_code_te uses ("Unknown" where the zip is missing).
+ZIP_PPA_FEATURE = "zip_ppa_te"
+ZIP_PPA_KEY = "zip_code"

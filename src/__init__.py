@@ -6,6 +6,7 @@ from src.predictor import (
     MODEL_PATH,
     PROJECT_ROOT,
     load_artifacts,
+    load_feature_order,
     load_metadata,
     load_model,
     predict_price,
@@ -20,6 +21,7 @@ __all__ = [
     "load_model",
     "load_artifacts",
     "load_metadata",
+    "load_feature_order",
     "transform_raw_properties",
     "predict_price",
 ]

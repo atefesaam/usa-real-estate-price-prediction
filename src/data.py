@@ -215,12 +215,25 @@ def save_clean(df):
         print("Parquet not saved (install pyarrow to enable):", type(e).__name__)
 
 
+def log_price_per_acre(df):
+    """log1p(price / acre_lot) per row.
+
+    The target of the zip-level price-per-acre encoding (the 40th feature). It
+    is price-derived, so it never becomes a model input: it is only the value
+    the encoding averages, and that average is built out-of-fold exactly like
+    the other target encodings. Infinite values (acre_lot of 0) become missing.
+    """
+    ppa = np.log1p(df["price"] / df["acre_lot"])
+    return ppa.replace([np.inf, -np.inf], np.nan)
+
+
 def split_data(df):
     """80/20 train/test split that keeps each street on one side only.
 
     Returns X_train, X_test, y_train, y_test, tr_groups (street group id per
     train row, reused by the target encoding and the LightGBM early-stopping
-    split).
+    split), ppa_train and ppa_test (log price per acre per row, the target the
+    zip-level encoding is built from).
     """
     # modeling table: only rows with a known price (df itself is untouched)
     model_df = df[df["price"].notna()].copy()
@@ -245,13 +258,19 @@ def split_data(df):
     na = np.isnan(tr_groups)
     tr_groups[na] = -np.arange(1, na.sum() + 1)
 
+    # log price per acre, before street and the raw date are dropped
+    ppa = log_price_per_acre(model_df)
+    ppa_train, ppa_test = ppa.loc[train_idx], ppa.loc[test_idx]
+
     # drop street (an ID) and the raw date (we already have date features)
     X_train = X_train.drop(columns=["street", "prev_sold_date"])
     X_test = X_test.drop(columns=["street", "prev_sold_date"])
 
     print("\nX_train:", X_train.shape, "| X_test:", X_test.shape)
     print("y_train:", y_train.shape, "| y_test:", y_test.shape)
-    return X_train, X_test, y_train, y_test, tr_groups
+    print("log price per acre: mean", round(ppa_train.mean(), 3),
+          "| known on", int(ppa_train.notna().sum()), "of", len(ppa_train), "train rows")
+    return X_train, X_test, y_train, y_test, tr_groups, ppa_train, ppa_test
 
 
 if __name__ == "__main__":

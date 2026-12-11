@@ -8,6 +8,9 @@ and file names as the original notebook.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import joblib
@@ -18,10 +21,13 @@ from src.config import (
     FEATURES_CSV,
     FEATURES_PARQUET,
     MAX_VALID_PREV_SOLD_DATE,
+    MODEL_METADATA_PATH,
     REF_DATE,
     SCALER_PATH,
     TE_FOLDS,
     TE_SMOOTHING_M,
+    ZIP_PPA_FEATURE,
+    ZIP_PPA_KEY,
     X_TEST_PARQUET,
     X_TEST_SCALED_PARQUET,
     X_TRAIN_PARQUET,
@@ -184,9 +190,38 @@ def _smooth_mean(cat_fit, y_fit, cat_apply, prior, m=TE_SMOOTHING_M):
     return ((s + m * prior) / (n + m)).to_numpy()
 
 
-def encode_categories(X_train, X_test, y_train, tr_groups):
+def encode_zip_price_per_acre(X_train, X_test, ppa_train, tr_groups):
+    """zip_ppa_te: smoothed mean of log price per acre, per zip code.
+
+    Out-of-fold inside the same GroupKFold(5) on street groups as the other
+    encodings, so no row contributes to its own value. Test values use the full
+    train table. A zip with no known price per acre falls back to the train
+    prior, which is what the smoothing already does at n = 0.
+    """
+    key_tr = X_train[ZIP_PPA_KEY].astype(object)
+    key_te = X_test[ZIP_PPA_KEY].astype(object)
+    ppa = ppa_train.astype("float64")
+    prior = float(ppa.mean())
+
+    gkf = GroupKFold(n_splits=TE_FOLDS)
+    oof = np.full(len(X_train), np.nan)
+    for fit_pos, val_pos in gkf.split(X_train, groups=tr_groups):
+        oof[val_pos] = _smooth_mean(key_tr.iloc[fit_pos], ppa.iloc[fit_pos],
+                                    key_tr.iloc[val_pos],
+                                    ppa.iloc[fit_pos].mean())
+    X_train[ZIP_PPA_FEATURE] = oof
+    X_test[ZIP_PPA_FEATURE] = _smooth_mean(key_tr, ppa, key_te, prior)
+    print("encoded:", ZIP_PPA_FEATURE, "| prior", round(prior, 3))
+    return X_train, X_test
+
+
+def encode_categories(X_train, X_test, y_train, tr_groups, ppa_train=None):
     """Target encoding (out-of-fold for train, full train for test) plus
-    one-hot for the small categories."""
+    one-hot for the small categories.
+
+    Six encodings in total: state, zip3, zip_code, city_state, brokered_by on
+    log_price, and zip_ppa_te on log price per acre (when ppa_train is given).
+    """
     # clean the category columns (missing -> "Unknown", city+state combined)
     for X in (X_train, X_test):
         X["city_state"] = X["city"].astype("string") + ", " + X["state"].astype("string")
@@ -206,6 +241,9 @@ def encode_categories(X_train, X_test, y_train, tr_groups):
         X_test[c + "_te"] = _smooth_mean(col_tr, y_train, X_test[c].astype(object),
                                          y_train.mean())
         print("encoded:", c)
+
+    if ppa_train is not None:
+        X_train, X_test = encode_zip_price_per_acre(X_train, X_test, ppa_train, tr_groups)
 
     # one-hot for the small categories, then drop the original text columns
     X_train = pd.get_dummies(X_train, columns=["status", "region"], dtype="int8")
@@ -229,13 +267,42 @@ def scale_features(X_train, X_test):
     return X_train_s, X_test_s, scaler
 
 
-def preprocess(X_train, X_test, y_train, tr_groups):
-    """Full preprocessing: fills, encodings and scaling.
+def align_to_model_features(X_train, X_test, metadata_path=MODEL_METADATA_PATH):
+    """Put the columns in the exact order models/model_metadata.json records.
+
+    The app builds its row from that file, so the training matrix has to agree
+    with it column for column. If the two disagree the pipeline stops here
+    instead of shipping a model whose features are silently shuffled.
+    """
+    metadata_path = Path(metadata_path)
+    if not metadata_path.is_file():
+        print("No model_metadata.json yet: keeping the pipeline's own column order")
+        return X_train, X_test
+
+    order = json.loads(metadata_path.read_text(encoding="utf-8"))["features"]
+    missing = [c for c in order if c not in X_train.columns]
+    extra = [c for c in X_train.columns if c not in order]
+    if missing or extra:
+        raise ValueError(
+            "Pipeline features disagree with models/model_metadata.json: "
+            f"missing {missing}, unexpected {extra}. The shipped model expects "
+            f"{len(order)} features."
+        )
+    print(f"Feature order matches model_metadata.json ({len(order)} features)")
+    return X_train[order], X_test[order]
+
+
+def preprocess(X_train, X_test, y_train, tr_groups, ppa_train=None):
+    """Full preprocessing: fills, encodings (including zip_ppa_te) and scaling.
+
+    ppa_train is log price per acre for the train rows, from
+    src.data.split_data; without it the 40th feature cannot be built.
 
     Returns X_train, X_test, X_train_s, X_test_s, scaler.
     """
     X_train, X_test = fill_missing(X_train, X_test)
-    X_train, X_test = encode_categories(X_train, X_test, y_train, tr_groups)
+    X_train, X_test = encode_categories(X_train, X_test, y_train, tr_groups, ppa_train)
+    X_train, X_test = align_to_model_features(X_train, X_test)
     X_train_s, X_test_s, scaler = scale_features(X_train, X_test)
     print("\nShapes:", X_train.shape, X_test.shape)
     return X_train, X_test, X_train_s, X_test_s, scaler

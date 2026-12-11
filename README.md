@@ -112,14 +112,21 @@ notebooks/
   01_eda.ipynb
   02_cleaning_feature_engineering.ipynb
   03_preprocessing.ipynb
-  04_modeling_evaluation.ipynb
+  final_modeling_evaluation.ipynb   the shipped model, end to end
+  04_modeling_evaluation.ipynb      earlier model comparison (house/land split)
 models/
   model_lightgbm.joblib     trained model
   model_metadata.json       feature order, parameters, holdout metrics
   model_report.md           full results and experiment log
+ml_artifacts/               encoding tables and medians the app loads
+  inference_artifacts.joblib
+  inference_metadata.json
 reports/
   figures/model_evaluation.png
 src/                        refactored pipeline modules
+  config.py data.py features.py models.py evaluation.py
+  artifacts.py              rebuilds ml_artifacts/ from the pipeline tables
+  predictor.py              raw property input -> 40 features -> USD price
 app/app.py                  Streamlit valuation app
 ```
 
@@ -132,8 +139,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 1. put the Kaggle CSV at data/raw/realtor-data.csv
-# 2. run the notebooks in order: 01 -> 02 -> 03 -> 04
-# 3. the trained model lands in models/model_lightgbm.joblib
+# 2. run the notebooks in order: 01 -> 02 -> 03 -> final_modeling_evaluation
+# 3. that last notebook writes models/model_lightgbm.joblib,
+#    models/model_metadata.json and the ml_artifacts/ bundle the app loads
 
 streamlit run app/app.py
 ```
@@ -193,10 +201,19 @@ These are measured, not suspected.
    amount of test information enters preprocessing. None of them touches the target and
    they are aggregate statistics over 2.2 million rows, so the effect is negligible, but it
    is the honest description.
-8. **The supporting code predates this rebuild.** `src/` implements the 39-feature
-   pipeline and does not include `zip_ppa_te`; the Streamlit app and `ml_artifacts/` were
-   not regenerated against the current 40-feature model. They need updating before the app
-   reflects the numbers in this README.
+8. **What is now consistent, and what is still behind.** `src/` implements the shipped
+   40-feature pipeline: `zip_ppa_te` is built in `src/features.py` alongside the other five
+   encodings, `src/artifacts.py` regenerates `ml_artifacts/` from the pipeline tables, and
+   `src/predictor.py` builds its feature row in the exact order
+   `models/model_metadata.json` records - so the app and the model now agree on all 40
+   columns, and the pipeline stops with an error if they ever drift apart. What is still
+   behind is the committed `ml_artifacts/` bundle: it predates the rebuild and carries only
+   the five older encodings, so `zip_ppa_te` falls back to its train prior and the app's
+   estimates are close to, but not exactly, the numbers in this README. Regenerate it with
+   `python -m src.artifacts` (or the export cell of `final_modeling_evaluation.ipynb`) and
+   the app matches the shipped model. The deployed Streamlit app reads whichever
+   `ml_artifacts/` is in the repository, so it catches up when the regenerated bundle is
+   pushed.
 9. **8 rows have an unknown state** and are labelled "Unknown"; they are negligible but
    present.
 

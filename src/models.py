@@ -8,7 +8,9 @@ model_lightgbm.joblib. Same hyperparameters and seeds as the original notebook.
 
 from __future__ import annotations
 
+import json
 import time
+from pathlib import Path
 
 import joblib
 import lightgbm as lgb
@@ -20,7 +22,7 @@ from sklearn.model_selection import GroupShuffleSplit
 from sklearn.svm import SVR
 from sklearn.tree import DecisionTreeRegressor
 
-from src.config import MODEL_PATH, RANDOM_STATE
+from src.config import MODEL_METADATA_PATH, MODEL_PATH, RANDOM_STATE
 
 RESULTS = []  # every model adds one row here; compare with results_table()
 
@@ -132,6 +134,37 @@ def train_final_lightgbm(X_train, y_train, tr_groups, n_estimators=10000,
     return lgbm2
 
 
+def model_metadata(model, feature_order, holdout=None):
+    """The record written next to the model: feature list, order, parameters.
+
+    src/predictor.py and the app build their feature row from this file, so it
+    has to be written by whatever trained the model.
+    """
+    return {
+        "model": "LightGBM",
+        "target": "log_price = np.log1p(price); invert predictions with np.expm1",
+        "n_features": len(feature_order),
+        "features": list(feature_order),
+        "best_iteration": int(getattr(model, "best_iteration_", 0) or 0),
+        "params": {
+            "objective": "regression_l2",
+            "learning_rate": model.get_params()["learning_rate"],
+            "num_leaves": model.get_params()["num_leaves"],
+            "n_estimators": model.get_params()["n_estimators"],
+        },
+        "holdout": holdout or {},
+    }
+
+
+def save_model_metadata(metadata, path=MODEL_METADATA_PATH):
+    """Write models/model_metadata.json."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    print(f"Saved {path.name} ({metadata['n_features']} features)")
+    return path
+
+
 def predict(model, X):
     """Predict prices in dollars from a feature table (target is log_price)."""
     return np.expm1(model.predict(X))
@@ -143,9 +176,9 @@ if __name__ == "__main__":
     from src.features import preprocess, save_processed
 
     df = pd.read_parquet(FEATURES_PARQUET)
-    X_train, X_test, y_train, y_test, tr_groups = split_data(df)
-    X_train, X_test, X_train_s, X_test_s, scaler = preprocess(X_train, X_test,
-                                                              y_train, tr_groups)
+    X_train, X_test, y_train, y_test, tr_groups, ppa_train, ppa_test = split_data(df)
+    X_train, X_test, X_train_s, X_test_s, scaler = preprocess(X_train, X_test, y_train,
+                                                              tr_groups, ppa_train)
     save_processed(X_train, X_test, X_train_s, X_test_s, y_train, y_test, scaler)
 
     histgb = train_hist_gradient_boosting(X_train, y_train)

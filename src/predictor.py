@@ -1,10 +1,17 @@
 """
 Standalone inference engine for the USA Real Estate LightGBM price predictor.
 
-Loads the pre-trained LightGBM model and extracted preprocessing artifacts using
-paths resolved relative to the project root, transforms raw property records into
-the exact 39 unscaled features expected by the model, and returns USD price
+Loads the pre-trained LightGBM model and the extracted preprocessing artifacts
+using paths resolved relative to the project root, transforms raw property
+records into the exact 40 features the model was trained on - including
+``zip_ppa_te``, the zip-level log price per acre - and returns USD price
 predictions with diagnostics.
+
+The feature list and its order come from ``models/model_metadata.json``, which
+is written by the training notebook and is what the model itself expects. The
+artifact bundle supplies the values (encoding tables, medians, caps); if an
+older bundle has no ``zip_ppa`` table, that one feature falls back to its train
+prior and the result says so, instead of failing.
 """
 
 from __future__ import annotations
@@ -18,10 +25,13 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from src.config import ZIP_PPA_FEATURE
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = PROJECT_ROOT / "models" / "model_lightgbm.joblib"
 ARTIFACTS_PATH = PROJECT_ROOT / "ml_artifacts" / "inference_artifacts.joblib"
 METADATA_PATH = PROJECT_ROOT / "ml_artifacts" / "inference_metadata.json"
+MODEL_METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
 
 RAW_INPUT_COLUMNS = [
     "brokered_by",
@@ -99,6 +109,10 @@ def load_artifacts(artifacts_path: Path | str | None = None) -> dict[str, Any]:
     if not isinstance(artifacts, dict) or not required_keys.issubset(artifacts.keys()):
         missing = sorted(required_keys - set(artifacts.keys())) if isinstance(artifacts, dict) else ["<not a dict>"]
         raise PredictorError(f"Inference artifacts at {resolved} are invalid or missing keys: {missing}")
+
+    # the zip_ppa table is optional: an older bundle predates the 40th feature
+    if "zip_ppa" not in artifacts.get("target_encodings", {}):
+        artifacts.setdefault("zip_ppa_prior", artifacts["global_prior"])
     return artifacts
 
 
@@ -116,6 +130,30 @@ def load_metadata(metadata_path: Path | str | None = None) -> dict[str, Any]:
     if not isinstance(metadata, dict):
         raise PredictorError(f"Inference metadata at {resolved} must be a JSON object.")
     return metadata
+
+
+def load_feature_order(metadata_path: Path | str | None = None,
+                       fallback: list[str] | None = None) -> list[str]:
+    """The feature order the shipped model was trained on.
+
+    ``models/model_metadata.json`` is written next to the model by the training
+    notebook, so it is the authority. An older artifact bundle may still record
+    the previous 39-feature list; that list is only used when the model's own
+    record is missing.
+    """
+    resolved = _resolve_path(metadata_path, MODEL_METADATA_PATH)
+    if resolved.is_file():
+        try:
+            features = json.loads(resolved.read_text(encoding="utf-8")).get("features")
+        except Exception as exc:
+            raise PredictorError(f"Failed to read feature list from {resolved}: {exc}") from exc
+        if features:
+            return list(features)
+    if fallback:
+        return list(fallback)
+    raise ArtifactNotFoundError(
+        f"Feature list not found: {resolved} is missing and the artifact bundle has none."
+    )
 
 
 def _hier_lookup(row_df: pd.DataFrame, col: str, info: dict) -> pd.Series:
@@ -142,9 +180,13 @@ def _hier_lookup(row_df: pd.DataFrame, col: str, info: dict) -> pd.Series:
     return out
 
 
-def transform_raw_properties(raw_df: pd.DataFrame, artifacts: dict) -> pd.DataFrame:
+def transform_raw_properties(raw_df: pd.DataFrame, artifacts: dict,
+                            feature_order: list[str] | None = None) -> pd.DataFrame:
     """
-    Reproduce all 39 LightGBM features from raw property inputs using ONLY saved artifacts.
+    Reproduce all 40 LightGBM features from raw property inputs using ONLY saved artifacts.
+
+    Columns are returned in ``feature_order`` when given, otherwise in the order
+    ``models/model_metadata.json`` records, otherwise in the bundle's own order.
     """
     df = raw_df.copy()
     const = artifacts["constants"]
@@ -273,12 +315,24 @@ def transform_raw_properties(raw_df: pd.DataFrame, artifacts: dict) -> pd.DataFr
     df["city_state_te"] = df["city_state"].astype(object).map(te["city_state"]).fillna(prior).astype("float64")
     df["brokered_by_te"] = df["brokered_by_cat"].astype(object).map(te["brokered_by"]).fillna(prior).astype("float64")
 
+    # Cell 27: zip-level log price per acre (the 40th feature). An older
+    # artifact bundle predates it; that one feature then takes its train prior.
+    ppa_table = te.get("zip_ppa")
+    ppa_prior = float(artifacts.get("zip_ppa_prior", prior))
+    if ppa_table:
+        df[ZIP_PPA_FEATURE] = (df["zip_code_cat"].astype(object).map(ppa_table)
+                               .fillna(ppa_prior).astype("float64"))
+    else:
+        df[ZIP_PPA_FEATURE] = ppa_prior
+
     for st in const["status_values"]:
         df[f"status_{st}"] = (df["status"] == st).astype("int8")
     for reg in const["region_values"]:
         df[f"region_{reg}"] = (df["region"] == reg).astype("int8")
 
-    return df[artifacts["feature_order"]].copy()
+    if feature_order is None:
+        feature_order = load_feature_order(fallback=artifacts.get("feature_order"))
+    return df[list(feature_order)].copy()
 
 
 def _normalize_zip_value(val: Any) -> Any:
@@ -366,7 +420,7 @@ def predict_price(
     artifacts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Transform raw property input(s) into the 39 unscaled features, verify schema order,
+    Transform raw property input(s) into the 40 unscaled features, verify schema order,
     predict log_price via LightGBM, and return USD prices plus diagnostics.
     """
     loaded_model = model if model is not None else load_model()
@@ -374,16 +428,18 @@ def predict_price(
 
     prepared_df = _validate_and_prepare_raw_df(raw_df)
 
+    feature_order = load_feature_order(fallback=loaded_artifacts.get("feature_order"))
     try:
-        features_df = transform_raw_properties(prepared_df, loaded_artifacts)
+        features_df = transform_raw_properties(prepared_df, loaded_artifacts, feature_order)
     except Exception as exc:
         raise PredictorError(f"Feature transformation failed: {exc}") from exc
 
-    expected_features = loaded_model.booster_.feature_name()
-    artifact_features = loaded_artifacts["feature_order"]
-    if list(features_df.columns) != expected_features or expected_features != artifact_features:
+    expected_features = list(loaded_model.booster_.feature_name())
+    if list(features_df.columns) != expected_features:
         raise PredictorError(
-            "Transformed feature columns/order do not match model_lightgbm.joblib expected features."
+            "Transformed features do not match model_lightgbm.joblib: built "
+            f"{len(features_df.columns)} columns, the model expects {len(expected_features)}. "
+            "models/model_metadata.json and the model file must agree."
         )
 
     if features_df.isna().any().any():
@@ -445,6 +501,7 @@ def predict_price(
                     "city_state_te": float(np.expm1(feat_row["city_state_te"])),
                     "brokered_by_te": float(np.expm1(feat_row["brokered_by_te"])),
                 },
+                "zip_ppa_te_log_price_per_acre": float(feat_row[ZIP_PPA_FEATURE]),
                 "listing_counts": {
                     "state_listing_count": int(feat_row["state_listing_count"]),
                     "city_listing_count": float(feat_row["city_listing_count"]),
@@ -455,6 +512,9 @@ def predict_price(
 
     result: dict[str, Any] = {
         "n_properties": len(features_df),
+        "zip_ppa_te_source": ("zip_ppa_table"
+                              if "zip_ppa" in loaded_artifacts["target_encodings"]
+                              else "prior_fallback"),
         "predicted_prices_usd": [float(x) for x in pred_usd],
         "predicted_log_prices": [float(x) for x in pred_log],
         "feature_order": list(features_df.columns),

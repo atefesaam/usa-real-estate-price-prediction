@@ -573,51 +573,56 @@ def _inject_styles() -> None:
         }
         /* Form widgets: a dark browser theme hands these controls their own dark
            palette, which clashes with the cream page. Keep them on the warm light
-           palette in every theme, with readable text, placeholders and focus. */
-        [data-testid="stTextInput"] div[data-baseweb="input"],
-        [data-testid="stNumberInput"] div[data-baseweb="input"],
-        [data-testid="stDateInput"] div[data-baseweb="input"],
-        [data-testid="stTextArea"] div[data-baseweb="textarea"],
-        [data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+           palette in every theme, with readable labels, values and placeholders. */
+        [data-testid="stForm"] [data-testid="stTextInputRootElement"],
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"],
+        [data-testid="stForm"] [data-testid="stDateInputField"],
+        [data-testid="stForm"] [data-testid="stSelectbox"] div[role="group"],
+        [data-testid="stForm"] div[data-baseweb="input"],
+        [data-testid="stForm"] div[data-baseweb="select"] > div {
             background-color: #FFFFFF !important;
             border: 1px solid #D8CDBB !important;
             border-radius: 6px !important;
         }
-        [data-testid="stTextInput"] input,
-        [data-testid="stNumberInput"] input,
-        [data-testid="stDateInput"] input,
-        [data-testid="stTextArea"] textarea,
-        [data-testid="stSelectbox"] div[data-baseweb="select"] div,
-        [data-testid="stSelectbox"] div[data-baseweb="select"] span {
+        [data-testid="stForm"] [data-testid="stWidgetLabel"],
+        [data-testid="stForm"] [data-testid="stWidgetLabel"] p {
+            color: #4A4F45 !important;
+            font-weight: 600;
+        }
+        [data-testid="stForm"] [data-testid="stTextInputRootElement"] input,
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"] input,
+        [data-testid="stForm"] [data-testid="stDateInputField"] input,
+        [data-testid="stForm"] [data-testid="stSelectbox"] input,
+        [data-testid="stForm"] [data-testid="stSelectbox"] div[role="group"] span,
+        [data-testid="stForm"] [data-testid="stSelectbox"] div[role="group"] div {
             color: #252923 !important;
             -webkit-text-fill-color: #252923 !important;
             background-color: transparent !important;
         }
-        [data-testid="stTextInput"] input::placeholder,
-        [data-testid="stNumberInput"] input::placeholder,
-        [data-testid="stTextArea"] textarea::placeholder {
+        [data-testid="stForm"] input::placeholder {
             color: #8A8578 !important;
             -webkit-text-fill-color: #8A8578 !important;
             opacity: 1 !important;
         }
-        [data-testid="stSelectbox"] div[data-baseweb="select"] svg,
-        [data-testid="stNumberInput"] button svg,
-        [data-testid="stDateInput"] svg {
+        [data-testid="stForm"] [data-testid="stSelectbox"] svg,
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"] svg,
+        [data-testid="stForm"] [data-testid="stDateInputField"] svg {
             fill: #4A4F45 !important;
             color: #4A4F45 !important;
         }
-        [data-testid="stTextInput"] div[data-baseweb="input"]:focus-within,
-        [data-testid="stNumberInput"] div[data-baseweb="input"]:focus-within,
-        [data-testid="stDateInput"] div[data-baseweb="input"]:focus-within,
-        [data-testid="stTextArea"] div[data-baseweb="textarea"]:focus-within,
-        [data-testid="stSelectbox"] div[data-baseweb="select"]:focus-within > div {
+        [data-testid="stForm"] [data-testid="stTextInputRootElement"]:focus-within,
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"]:focus-within,
+        [data-testid="stForm"] [data-testid="stDateInputField"]:focus-within,
+        [data-testid="stForm"] [data-testid="stSelectbox"] div[role="group"]:focus-within {
             border-color: #78816A !important;
             box-shadow: 0 0 0 1px #78816A !important;
         }
-        [data-testid="stNumberInput"] button {
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"] button {
             background-color: #EEEAE0 !important;
             border-color: #D8CDBB !important;
-            color: #252923 !important;
+        }
+        [data-testid="stForm"] [data-testid="stNumberInputContainer"] button svg {
+            fill: #252923 !important;
         }
         /* Dropdown menu opened by the select boxes */
         div[data-baseweb="popover"] div[role="listbox"],

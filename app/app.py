@@ -580,7 +580,7 @@ def _inject_styles() -> None:
         [data-testid="stForm"] [data-testid="stSelectbox"] div[role="group"],
         [data-testid="stForm"] div[data-baseweb="input"],
         [data-testid="stForm"] div[data-baseweb="select"] > div {
-            background-color: #FFFFFF !important;
+            background-color: #FAF8F3 !important;
             border: 1px solid #D8CDBB !important;
             border-radius: 6px !important;
         }
@@ -627,12 +627,12 @@ def _inject_styles() -> None:
         /* Dropdown menu opened by the select boxes */
         div[data-baseweb="popover"] div[role="listbox"],
         div[data-baseweb="popover"] ul {
-            background-color: #FFFFFF !important;
+            background-color: #FAF8F3 !important;
             border: 1px solid #D8CDBB !important;
         }
         div[data-baseweb="popover"] [role="option"],
         div[data-baseweb="popover"] li {
-            background-color: #FFFFFF !important;
+            background-color: #FAF8F3 !important;
             color: #252923 !important;
         }
         div[data-baseweb="popover"] [role="option"]:hover,

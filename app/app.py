@@ -557,6 +557,20 @@ def _inject_styles() -> None:
         [data-testid="stExpander"] [data-testid="stCaptionContainer"] p {
             color: #4A4F45 !important;
         }
+        /* About-the-model header: in a dark browser theme the strip renders dark
+           while the label inherits the page ink, which hides the title. Keep the
+           strip dark and the label and toggle light, scoped to the expander that
+           holds the metrics so nothing else on the page changes. */
+        [data-testid="stExpander"]:has([data-testid="stMetricValue"]) summary {
+            background-color: #171614 !important;
+            color: #F7F5EF !important;
+        }
+        [data-testid="stExpander"]:has([data-testid="stMetricValue"]) summary p,
+        [data-testid="stExpander"]:has([data-testid="stMetricValue"]) summary span,
+        [data-testid="stExpander"]:has([data-testid="stMetricValue"]) summary svg {
+            color: #F7F5EF !important;
+            fill: #F7F5EF !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,

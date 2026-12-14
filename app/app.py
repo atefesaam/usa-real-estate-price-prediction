@@ -93,7 +93,7 @@ def _inject_styles() -> None:
         .stApp {
             background-color: #F7F5EF;
             color: #252923;
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         }
         [data-testid="stSidebar"],
         [data-testid="collapsedControl"] {
@@ -210,8 +210,8 @@ def _inject_styles() -> None:
             font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
             font-size: clamp(2.65rem, 4.5vw, 4.25rem);
             font-weight: 500;
-            line-height: 1.03;
-            letter-spacing: -0.02em;
+            line-height: 1.08;
+            letter-spacing: -0.005em;
             color: #252923;
             margin: 0 0 1.25rem 0;
         }
@@ -650,6 +650,32 @@ def _inject_styles() -> None:
         div[data-baseweb="popover"] [aria-selected="true"] {
             background-color: #EEEAE0 !important;
             color: #252923 !important;
+        }
+        /* Typography: keep the editorial serif on the headings where Streamlit's
+           own heading rules would otherwise win, and set body and form copy in a
+           plainer, easier-to-read stack. Sizes, colours and spacing unchanged. */
+        h1.hero-headline,
+        h2.section-heading-main,
+        .form-col-title,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3 {
+            font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif !important;
+            font-weight: 500 !important;
+        }
+        .form-col-title {
+            letter-spacing: 0.01em !important;
+            font-weight: 500 !important;
+        }
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stWidgetLabel"] p,
+        [data-testid="stCaptionContainer"] p {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                'Helvetica Neue', Arial, sans-serif;
+        }
+        [data-testid="stWidgetLabel"] p {
+            font-weight: 500 !important;
+            letter-spacing: 0.01em;
         }
         </style>
         """,

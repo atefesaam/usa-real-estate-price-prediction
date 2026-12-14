@@ -117,6 +117,16 @@ def _inject_styles() -> None:
                 padding-right: 1.15rem;
             }
         }
+        /* Wider desktop canvas: on a large screen the 1240px column left a lot
+           of dead space on both sides. Give it more room without stretching to
+           the edges; the tablet and mobile rules above are untouched. */
+        @media (min-width: 1200px) {
+            .block-container {
+                max-width: 1400px;
+                padding-left: 2.5rem;
+                padding-right: 2.5rem;
+            }
+        }
 
         /* Editorial Top Navigation Bar */
         .editorial-nav {

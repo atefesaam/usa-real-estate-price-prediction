@@ -538,6 +538,25 @@ def _inject_styles() -> None:
             margin: 0.65rem 0 0 0;
             line-height: 1.5;
         }
+        /* About-the-model metrics: Streamlit colours the metric label and value
+           from its own theme, which leaves them nearly invisible on this cream
+           panel when the viewer's browser reports a dark theme. Pin both to the
+           page ink so the section reads the same in either theme. */
+        [data-testid="stExpander"] [data-testid="stMetricLabel"],
+        [data-testid="stExpander"] [data-testid="stMetricLabel"] p,
+        [data-testid="stExpander"] [data-testid="stMetricValue"],
+        [data-testid="stExpander"] [data-testid="stMetricValue"] > div,
+        [data-testid="stExpander"] [data-testid="stMetricDelta"] {
+            color: #252923 !important;
+        }
+        [data-testid="stExpander"] [data-testid="stMetricLabel"] p {
+            color: #4A4F45 !important;
+            font-weight: 600;
+        }
+        [data-testid="stExpander"] [data-testid="stCaptionContainer"],
+        [data-testid="stExpander"] [data-testid="stCaptionContainer"] p {
+            color: #4A4F45 !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,

@@ -779,13 +779,18 @@ def _render_about_and_footer() -> None:
     st.write("")
     with st.expander("ABOUT THE MODEL", expanded=False):
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Test R²", "0.856")
-        c2.metric("Test MAE", "$130,201")
-        c3.metric("Median Percentage Error", "16.7%")
-        c4.metric("Test Log RMSE", "0.432")
+        c1.metric("Holdout R² (log price)", "0.8573")
+        c2.metric("Holdout MAE", "$129,606")
+        c3.metric("Holdout median abs. % error", "16.6%")
+        c4.metric("Holdout log RMSE", "0.4296")
         st.caption(
-            "These metrics represent aggregate held-out test performance and are not a "
-            "guarantee for an individual property."
+            "Holdout results of the final trained model in the project repository, measured "
+            "on 444,306 held-out listings. They are aggregate results and not a guarantee for "
+            "an individual property."
+        )
+        st.caption(
+            "The public demo runs with different inference artifacts from that final model, "
+            "so these scores do not measure the estimates this page returns."
         )
 
     st.markdown(
